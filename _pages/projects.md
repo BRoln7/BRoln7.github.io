@@ -214,6 +214,29 @@ redirect_from:
     </div>
   </article>
 
+  <article class="project-item">
+    <div class="project-item__thumb">
+      <span class="project-item__badge">ArXiv</span>
+      <a href="https://yhpang02.github.io/ranger/" target="_blank">
+        <img src="/images/ranger.png" alt="RANGER: Learning Socially Aware Visual Navigation Skills via Guided Exploration and Refinement">
+      </a>
+    </div>
+    <div class="project-item__body">
+      <h2 class="project-item__title">
+        RANGER: Learning Socially Aware Visual Navigation Skills via Guided Exploration and Refinement
+      </h2>
+      <p class="project-item__authors">
+        Yuhan Pang, Bingyi Xia, Yizhong Chen, Zhewei Chen, <strong><u>Han Bao</u></strong>, Fang Liu, Wenjun Xu, Jiankun Wang
+      </p>
+      <p class="project-item__venue">Under review</p>
+      <div class="project-item__links">
+        <a href="https://yhpang02.github.io/ranger/" target="_blank"><i class="fas fa-globe" aria-hidden="true"></i> Project</a>
+        <span class="sep">|</span>
+        <a href="https://arxiv.org/abs/2611.41562" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> PrePrint</a>
+      </div>
+    </div>
+  </article>
+
 </div>
 
 <h2 class="project-section">Robot Control</h2>

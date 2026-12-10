@@ -157,6 +157,8 @@ redirect_from:
         <span class="sep">|</span>
         <a href="https://github.com/BRoln7/navisaaclab" target="_blank"><i class="fab fa-github" aria-hidden="true"></i> Code</a>
         <span class="sep">|</span>
+        <a href="https://ieeexplore.ieee.org/document/11820833" target="_blank"><i class="ai ai-doi" aria-hidden="true"></i> DOI</a>
+        <span class="sep">|</span>
         <a href="https://arxiv.org/abs/2606.26265" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> PrePrint</a>
       </div>
     </div>

@@ -7,6 +7,8 @@ redirect_from:
   - /about.html
 ---
 
+<div class="about-intro">
+<div class="about-intro__text">
 <p align="justify">
 I am a master's student in the <em>Robotics Perception &amp; Intelligence Lab (rπ Lab)</em> at <a href="https://www.sustech.edu.cn/">SUSTech</a>. 
 The lab is co-led by Prof. <a href="https://www.ee.cuhk.edu.hk/~qhmeng/about.html">Max Q.-H. Meng</a> and Prof. <a href="https://scholar.google.com/citations?user=08U8joq2FOQC&hl=en&oi=ao">Jiankun Wang</a>, 
@@ -15,6 +17,11 @@ where I work closely with <a href="https://leele-bing.github.io/">Mr. Bingyi Xia
 <p align="justify">
 My research interests lie at the intersection of robotics and machine learning, with a focus on enhancing robot mobility and interaction in human-centered environments.
 </p>
+</div>
+<div class="about-intro__demo">
+{% include crowd-nav-demo.html %}
+</div>
+</div>
 
 ## News
 
@@ -53,7 +60,7 @@ My research interests lie at the intersection of robotics and machine learning, 
 
 ## Academic Service
 - **Journal Reviewer:** TASE,RAL
-- **Conference Reviewer:** ICRA,IROS
+- **Conference Reviewer:** CVPR,ICRA,IROS
 
 
 <!-- <div style="width:300px; margin: 0 auto;">

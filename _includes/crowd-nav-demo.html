@@ -1,0 +1,12 @@
+{% include base_path %}
+<link rel="stylesheet" href="{{ base_path }}/assets/css/crowd-nav.css">
+<div class="cnav-section">
+  <div class="cnav-widget" id="cnav-root" data-g1-url="{{ base_path }}/assets/models/unitree_g1.glb" aria-label="Interactive 3D Indoor Humanoid Navigation and HRI">
+  <div class="cnav-stage" id="cnav-stage">
+  <canvas class="cnav-canvas" id="cnav-canvas"></canvas>
+  <div class="cnav-fallback" id="cnav-fallback">Loading 3D scene...</div>
+  </div>
+  <div class="cnav-caption">Click floor to walk &middot; Click person to greet &middot; Drag to orbit</div>
+  </div>
+</div>
+<script type="module" src="{{ base_path }}/assets/js/crowd-nav-demo.js"></script>

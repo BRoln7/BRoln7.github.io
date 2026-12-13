@@ -1,0 +1,121 @@
+/* ==========================================================================
+   Compact Seamless 3D Indoor Humanoid Navigation & HRI Miniature
+   Sits beside the bio text without card borders or box chrome
+   ========================================================================== */
+
+.about-intro {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 1.35rem;
+}
+
+.about-intro__text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.about-intro__text p:last-child {
+  margin-bottom: 0;
+}
+
+.about-intro__demo {
+  flex: 0 0 285px;
+  width: 285px;
+  max-width: 100%;
+}
+
+.cnav-section {
+  margin: 0;
+}
+
+.cnav-widget {
+  position: relative;
+  width: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cnav-widget *,
+.cnav-widget *::before,
+.cnav-widget *::after {
+  box-sizing: border-box;
+}
+
+.cnav-stage {
+  position: relative;
+  width: 100%;
+  height: 205px;
+  background: transparent;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.cnav-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.cnav-stage.is-hover-human {
+  cursor: pointer;
+}
+
+.cnav-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Whisper-quiet editorial caption beneath the miniature */
+.cnav-caption {
+  margin: 1px 0 0;
+  text-align: center;
+  font-size: 0.67rem;
+  font-style: italic;
+  line-height: 1.35;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+}
+
+/* Fallback message only shown if WebGL / Three.js fails to load */
+.cnav-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.92);
+  transition: opacity 0.25s ease;
+}
+
+.cnav-fallback.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .about-intro {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .about-intro__demo {
+    flex: none;
+    width: 100%;
+    max-width: 310px;
+    margin: 0 auto;
+  }
+
+  .cnav-stage {
+    height: 210px;
+  }
+}

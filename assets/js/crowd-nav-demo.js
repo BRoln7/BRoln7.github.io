@@ -415,6 +415,41 @@ const ARMCHAIR_POSE = {
   yaw: -0.36
 };
 
+// Clean table stations for Unitree G1 single-hand (mug) and two-hand (box) mobile manipulation
+const TABLE_SPOTS = {
+  sideboard: {
+    id: 'sideboard',
+    x: 1.54,
+    z: -2.68,
+    surfaceY: 0.69,
+    standX: 1.54,
+    standZ: -2.11,
+    faceYaw: Math.PI,
+    height: 'high'
+  },
+  coffee_table: {
+    id: 'coffee_table',
+    x: -0.84,
+    z: -0.96,
+    surfaceY: 0.415,
+    standX: -0.84,
+    standZ: -0.40,
+    faceYaw: Math.PI,
+    height: 'low'
+  },
+  bistro: {
+    id: 'bistro',
+    x: 2.60,
+    z: 1.60,
+    surfaceY: 0.70,
+    standX: 2.22,
+    standZ: 1.22,
+    faceYaw: Math.PI * 0.25,
+    height: 'high'
+  }
+};
+const TABLE_SPOT_IDS = ['sideboard', 'coffee_table', 'bistro'];
+
 const FURNITURE_OBSTACLES = [
   { kind: 'box', x: -1.15, z: -2.62, hx: 1.24, hz: 0.48, type: 'sofa' },
   { kind: 'box', x: -1.15, z: -1.16, hx: 0.62, hz: 0.34, type: 'coffee_table' },
@@ -424,7 +459,7 @@ const FURNITURE_OBSTACLES = [
   { kind: 'circle', x: -3.55, z: 2.55, r: 0.34, type: 'plant_stand' },
   { kind: 'box', x: 1.94, z: -2.86, hx: 0.84, hz: 0.34, type: 'sideboard' },
   { kind: 'box', x: 3.45, z: -2.86, hx: 0.52, hz: 0.34, type: 'bookcase' },
-  { kind: 'circle', x: 2.86, z: 1.86, r: 0.64, type: 'bistro' }
+  { kind: 'circle', x: 2.86, z: 1.86, r: 0.5, type: 'bistro' }
 ];
 
 const ROBOT_SPOTS = [
@@ -947,6 +982,14 @@ function buildHumanoid(THREE) {
   const leftArm = makeArm(1);
   const rightArm = makeArm(-1);
 
+  const leftPalmGrip = new THREE.Object3D();
+  leftPalmGrip.position.set(0, -0.26, 0.04);
+  leftArm.elbow.add(leftPalmGrip);
+
+  const rightPalmGrip = new THREE.Object3D();
+  rightPalmGrip.position.set(0, -0.26, 0.04);
+  rightArm.elbow.add(rightPalmGrip);
+
   enableShadows(root, true, true);
 
   // Subtle floor perception cues
@@ -999,6 +1042,8 @@ function buildHumanoid(THREE) {
     rightLeg,
     leftArm,
     rightArm,
+    leftPalmGrip,
+    rightPalmGrip,
     eyeL,
     eyeR,
     eyeGlowMat,
@@ -1125,6 +1170,15 @@ async function loadUnitreeG1(THREE, url) {
     nodesByName.head.add(faceArc);
   }
 
+  // Exact palm-center grip markers inside G1 elbow frames (official rubber hand palm = +0.285m along +Z)
+  const leftPalmGrip = new THREE.Object3D();
+  leftPalmGrip.position.set(0, 0, 0.285);
+  if (nodesByName.left_elbow) nodesByName.left_elbow.add(leftPalmGrip);
+
+  const rightPalmGrip = new THREE.Object3D();
+  rightPalmGrip.position.set(0, 0, 0.285);
+  if (nodesByName.right_elbow) nodesByName.right_elbow.add(rightPalmGrip);
+
   // Subtle floor perception cues + soft contact shadow disc
   const g1ContactShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.38, 28),
@@ -1201,6 +1255,8 @@ async function loadUnitreeG1(THREE, url) {
       shoulder: nodesByName.right_shoulder,
       elbow: nodesByName.right_elbow
     },
+    leftPalmGrip,
+    rightPalmGrip,
     faceGlowMat,
     socialRing,
     fovMesh
@@ -1361,6 +1417,13 @@ function buildHuman(THREE, id, spec, fabricBump) {
     hand.position.y = -0.235;
     elbow.add(lower, hand);
 
+    let handGrip = null;
+    if (side === -1) {
+      handGrip = new THREE.Object3D();
+      handGrip.position.set(0, -0.235, 0.035);
+      elbow.add(handGrip);
+    }
+
     // Attach personal lifestyle props cleanly to left hand (+1)
     if (side === 1 && prop === 'notebook') {
       const nb = new THREE.Mesh(
@@ -1379,7 +1442,7 @@ function buildHuman(THREE, id, spec, fabricBump) {
       elbow.add(mug);
     }
 
-    return { shoulder, elbow };
+    return { shoulder, elbow, handGrip };
   }
   const leftArm = makeArm(1);
   const rightArm = makeArm(-1);
@@ -1430,6 +1493,7 @@ function buildHuman(THREE, id, spec, fabricBump) {
     rightLeg,
     leftArm,
     rightArm,
+    rightHandGrip: rightArm.handGrip,
     spaceRing,
     spaceRingMat,
     hitMesh
@@ -1892,24 +1956,20 @@ function buildFurnishedRoom(THREE, scene, fabricBump) {
     roundedBoxGeo(THREE, 0.28, 0.026, 0.2, 0.01, 0.004),
     new THREE.MeshStandardMaterial({ color: 0x2b7bb9, roughness: 0.72 })
   );
-  b1.position.set(-0.26, 0.428, -0.03);
+  b1.position.set(-0.34, 0.428, -0.03);
   b1.rotation.y = 0.14;
   const b2 = new THREE.Mesh(
     roundedBoxGeo(THREE, 0.23, 0.022, 0.16, 0.01, 0.004),
     new THREE.MeshStandardMaterial({ color: 0xe8dfd3, roughness: 0.78 })
   );
-  b2.position.set(-0.25, 0.452, -0.02);
+  b2.position.set(-0.33, 0.452, -0.02);
   b2.rotation.y = -0.08;
-  const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.012, 16), ceramicMat);
-  saucer.position.set(0.32, 0.42, 0.09);
-  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.068, 16), ceramicMat);
-  mug.position.set(0.32, 0.456, 0.09);
   const sucPot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.055, 16), terracottaMat);
-  sucPot.position.set(0.08, 0.442, -0.1);
+  sucPot.position.set(-0.08, 0.442, -0.12);
   const sucLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.054, 12, 10), leafMat);
   sucLeaf.scale.set(1.0, 0.72, 1.0);
-  sucLeaf.position.set(0.08, 0.485, -0.1);
-  coffeeTable.add(b1, b2, saucer, mug, sucPot, sucLeaf);
+  sucLeaf.position.set(-0.08, 0.485, -0.12);
+  coffeeTable.add(b1, b2, sucPot, sucLeaf);
   enableShadows(coffeeTable, true, true);
   group.add(coffeeTable);
 
@@ -2070,7 +2130,7 @@ function buildFurnishedRoom(THREE, scene, fabricBump) {
     new THREE.Vector2(0.052, 0.27)
   ];
   const vase = new THREE.Mesh(new THREE.LatheGeometry(vasePts, 20), ceramicMat);
-  vase.position.set(-0.42, 0.69, 0.02);
+  vase.position.set(-0.56, 0.69, 0.02);
   sideboard.add(ttBase, ttDisc, vase);
   enableShadows(sideboard, true, true);
   group.add(sideboard);
@@ -2159,12 +2219,12 @@ function buildFurnishedRoom(THREE, scene, fabricBump) {
   btBase.position.y = 0.014;
   const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.074, 16, 14), ceramicMat);
   teapot.scale.set(1, 0.84, 1);
-  teapot.position.set(-0.06, 0.76, -0.04);
+  teapot.position.set(0.14, 0.76, 0.14);
   const cup1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.055, 14), terracottaMat);
-  cup1.position.set(0.12, 0.73, 0.08);
+  cup1.position.set(0.22, 0.73, -0.04);
   bistro.add(btTop, btStem, btBase, teapot, cup1);
 
-  for (const ang of [Math.PI * 0.25, -Math.PI * 0.75]) {
+  for (const ang of [Math.PI * 0.75, -Math.PI * 0.25]) {
     const ch = new THREE.Group();
     ch.position.set(Math.cos(ang) * 0.44, 0, Math.sin(ang) * 0.44);
     ch.rotation.y = -ang + Math.PI * 0.5;
@@ -2458,7 +2518,7 @@ async function initIndoorHriDemo() {
       seated: false,
       hairStyle: 'bun',
       hasGlasses: false,
-      prop: 'mug'
+      prop: null
     }
   ];
 
@@ -2487,6 +2547,8 @@ async function initIndoorHriDemo() {
       path: [],
       gaitPhase: i * 1.9,
       waveBlend: 0,
+      handoverBlend: 0,
+      holdMugBlend: 0,
       interacting: false,
       mesh
     });
@@ -2523,9 +2585,165 @@ async function initIndoorHriDemo() {
     path: [],
     gaitPhase: 0,
     waveBlend: 0,
+    handoverBlend: 0,
+    holdMugBlend: 0,
     interacting: false,
     mesh: seatedMesh
   });
+
+  // ==========================================================================
+  // Interactive Manipulable Objects: Kraft Parcel Box (2-Hand) & Coffee Mug (1-Hand)
+  // ==========================================================================
+
+  function buildParcelBox() {
+    const g = new THREE.Group();
+    const boxMat = new THREE.MeshStandardMaterial({
+      color: 0xc59767,
+      roughness: 0.84,
+      metalness: 0.02
+    });
+    const tapeMat = new THREE.MeshStandardMaterial({
+      color: 0xe3d1ae,
+      roughness: 0.62,
+      metalness: 0.04
+    });
+    const labelMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.72
+    });
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+
+    // Dimensions 0.24 x 0.18 x 0.20 match Unitree G1's exact bimanual palm span (0.248m)!
+    const body = new THREE.Mesh(roundedBoxGeo(THREE, 0.24, 0.18, 0.2, 0.012, 0.005), boxMat);
+    const tapeTop = new THREE.Mesh(new THREE.BoxGeometry(0.242, 0.004, 0.042), tapeMat);
+    tapeTop.position.y = 0.091;
+    const tapeLeft = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.046, 0.042), tapeMat);
+    tapeLeft.position.set(-0.121, 0.068, 0);
+    const tapeRight = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.046, 0.042), tapeMat);
+    tapeRight.position.set(0.121, 0.068, 0);
+
+    // Shipping barcode label on front & back faces
+    for (const sz of [0.102, -0.102]) {
+      const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.056), labelMat);
+      lbl.position.set(0.036, 0.02, sz);
+      if (sz < 0) lbl.rotation.y = Math.PI;
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.014), inkMat);
+      bar.position.set(0.036, 0.012, sz + (sz > 0 ? 0.001 : -0.001));
+      if (sz < 0) bar.rotation.y = Math.PI;
+      g.add(lbl, bar);
+    }
+
+    g.add(body, tapeTop, tapeLeft, tapeRight);
+    enableShadows(g, true, true);
+
+    const hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.34, 0.4),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.userData.itemId = 'box';
+    g.add(hitMesh);
+
+    return { root: g, hitMesh };
+  }
+
+  function buildCoffeeMug() {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f3ec,
+      roughness: 0.24,
+      metalness: 0.06,
+      envMapIntensity: 1.3
+    });
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0x2b7bb9,
+      roughness: 0.28,
+      metalness: 0.1
+    });
+    const coffeeMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2316,
+      roughness: 0.14,
+      metalness: 0.12
+    });
+
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.04, 0.094, 20), bodyMat);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.0475, 0.047, 0.014, 20), rimMat);
+    rim.position.y = 0.039;
+    const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.041, 18), coffeeMat);
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.y = 0.042;
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0075, 8, 18, Math.PI * 1.15), bodyMat);
+    handle.position.set(0.043, 0.0, 0);
+    handle.rotation.z = -Math.PI * 0.58;
+
+    g.add(cup, rim, coffee, handle);
+    enableShadows(g, true, true);
+
+    const hitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.34, 10),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.userData.itemId = 'mug';
+    g.add(hitMesh);
+
+    return { root: g, hitMesh };
+  }
+
+  const boxVisual = buildParcelBox();
+  const mugVisual = buildCoffeeMug();
+  scene.add(boxVisual.root, mugVisual.root);
+
+  const items = [
+    {
+      id: 'box',
+      mode: 'two_hand',
+      halfH: 0.09,
+      spotId: 'sideboard',
+      ownerHumanId: null,
+      held: false,
+      gripBlend: 0,
+      x: TABLE_SPOTS.sideboard.x,
+      y: TABLE_SPOTS.sideboard.surfaceY + 0.09,
+      z: TABLE_SPOTS.sideboard.z,
+      yaw: 0,
+      root: boxVisual.root,
+      hitMesh: boxVisual.hitMesh
+    },
+    {
+      id: 'mug',
+      mode: 'one_hand',
+      halfH: 0.047,
+      spotId: 'coffee_table',
+      ownerHumanId: null,
+      held: false,
+      gripBlend: 0,
+      x: TABLE_SPOTS.coffee_table.x,
+      y: TABLE_SPOTS.coffee_table.surfaceY + 0.047,
+      z: TABLE_SPOTS.coffee_table.z,
+      yaw: 0.4,
+      root: mugVisual.root,
+      hitMesh: mugVisual.hitMesh
+    }
+  ];
+  const itemHitMeshes = items.map((it) => it.hitMesh);
+  for (const it of items) {
+    it.root.position.set(it.x, it.y, it.z);
+    it.root.rotation.y = it.yaw;
+  }
+
+  // Dedicated highlight ring for hovered table item (mug / box)
+  const itemHoverRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.18, 0.22, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0x2b7bb9,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  itemHoverRing.rotation.x = -Math.PI / 2;
+  itemHoverRing.visible = false;
+  scene.add(itemHoverRing);
 
   // ==========================================================================
   // Robot & Aspect-Responsive Camera State
@@ -2541,11 +2759,11 @@ async function initIndoorHriDemo() {
   };
 
   const robot = {
-    x: -1.85,
-    z: 1.85,
+    x: -1.55,
+    z: 1.35,
     vx: 0,
     vz: 0,
-    yaw: 0.7,
+    yaw: 0.9,
     headYaw: 0,
     headPitch: 0,
     gaitPhase: 0,
@@ -2561,15 +2779,186 @@ async function initIndoorHriDemo() {
     yieldBlend: 0,
     greetTargetId: null,
     greetTimer: 0,
-    autoGreetCooldown: 2.2,
-    nextGreetIdx: 2,
-    userGoalActive: false
+    autoSeqIdx: 0,
+    userGoalActive: false,
+    manip: null, // Active mobile manipulation task (box 2-hand / mug 1-hand handover)
+    reachBlend: 0,
+    carryBlend: 0,
+    handoverBlend: 0,
+    handoverSeated: false,
+    carryMode: null, // 'two_hand' | 'one_hand' | null
+    reachLow: false,
+    nextMugHumanIdx: 0
   };
 
   let inViewport = true;
 
+  const MUG_HUMAN_ORDER = [2, 1, 0];
+
+  function chooseNextMugHuman() {
+    const id = MUG_HUMAN_ORDER[robot.nextMugHumanIdx % MUG_HUMAN_ORDER.length];
+    robot.nextMugHumanIdx += 1;
+    return id;
+  }
+
+  function getHandoverStandPose(targetHuman) {
+    if (targetHuman.seated) {
+      const safe = projectToFreeFloor(
+        ARMCHAIR_POSE.x + Math.sin(ARMCHAIR_POSE.yaw) * 0.98,
+        ARMCHAIR_POSE.z + Math.cos(ARMCHAIR_POSE.yaw) * 0.98,
+        0.36
+      );
+      return { x: safe.x, z: safe.z };
+    }
+    const dx = robot.x - targetHuman.x;
+    const dz = robot.z - targetHuman.z;
+    const baseAng = Math.hypot(dx, dz) > 1e-4 ? Math.atan2(dx, dz) : targetHuman.yaw;
+    const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0, Math.PI];
+    for (let i = 0; i < offsets.length; i++) {
+      const a = baseAng + offsets[i];
+      const cx = targetHuman.x + Math.sin(a) * 0.88;
+      const cz = targetHuman.z + Math.cos(a) * 0.88;
+      if (minRoomClearance(cx, cz).dist >= 0.37) {
+        return { x: cx, z: cz };
+      }
+    }
+    const safe = projectToFreeFloor(
+      targetHuman.x + Math.sin(baseAng) * 0.9,
+      targetHuman.z + Math.cos(baseAng) * 0.9,
+      0.36
+    );
+    return { x: safe.x, z: safe.z };
+  }
+
+  function getStandPoseForSpot(spot, mode) {
+    // For single-hand right-arm pickup, offset slightly to robot's left so right hand aligns dead-center on mug
+    if (mode === 'one_hand') {
+      const off = 0.12;
+      const sx = spot.standX + Math.cos(spot.faceYaw) * off;
+      const sz = spot.standZ - Math.sin(spot.faceYaw) * off;
+      const safe = projectToFreeFloor(sx, sz, 0.36);
+      return { x: safe.x, z: safe.z, yaw: spot.faceYaw };
+    }
+    return { x: spot.standX, z: spot.standZ, yaw: spot.faceYaw };
+  }
+
+  function chooseFreeDestSpot(excludeSpotId) {
+    const occupied = new Set(items.filter((it) => !it.held && it.spotId).map((it) => it.spotId));
+    if (excludeSpotId) occupied.add(excludeSpotId);
+    const free = TABLE_SPOT_IDS.filter((id) => !occupied.has(id));
+    if (free.length > 0) return free[Math.floor(Math.random() * free.length)];
+    const others = TABLE_SPOT_IDS.filter((id) => id !== excludeSpotId);
+    return others[0];
+  }
+
+  function isManipBusy() {
+    if (!robot.manip) return false;
+    return robot.manip.phase !== 'approach_pick' && robot.manip.phase !== 'approach_handover_take';
+  }
+
+  function startManipulationTask(itemId, preferredHumanId = null) {
+    const item = items.find((it) => it.id === itemId);
+    if (!item || item.held) return;
+    // If already mid-grasp, carrying, or handing over an item, let current delivery finish cleanly
+    if (isManipBusy()) return;
+
+    for (const h of humans) h.interacting = false;
+    robot.greetTargetId = null;
+    robot.greetTimer = 0;
+    robot.userGoalActive = false;
+    goalBeacon.visible = false;
+
+    // Direction B (Human -> G1 -> Table): human holds the mug, G1 collects it and places it on a table
+    if (item.id === 'mug' && item.ownerHumanId !== null) {
+      const holder = humans.find((h) => h.id === item.ownerHumanId);
+      if (!holder) return;
+      const destSpotId = chooseFreeDestSpot(null);
+      const stand = getHandoverStandPose(holder);
+      robot.manip = {
+        itemId: item.id,
+        mode: 'one_hand',
+        phase: 'approach_handover_take',
+        srcType: 'human',
+        destType: 'table',
+        srcSpotId: null,
+        destSpotId,
+        targetHumanId: holder.id,
+        standX: stand.x,
+        standZ: stand.z,
+        faceYaw: Math.atan2(holder.x - stand.x, holder.z - stand.z),
+        isLow: false,
+        timer: 0,
+        detourGoal: null
+      };
+      robot.goalX = stand.x;
+      robot.goalZ = stand.z;
+      robot.globalPath = planner.plan(robot.x, robot.z, stand.x, stand.z);
+      return;
+    }
+
+    const srcSpot = TABLE_SPOTS[item.spotId];
+    if (!srcSpot) return;
+    const stand = getStandPoseForSpot(srcSpot, item.mode);
+
+    // Direction A (Table -> G1 -> Human) for mug; Table -> G1 -> Table (2-hand) for parcel box
+    if (item.id === 'mug') {
+      const targetHumanId = preferredHumanId !== null ? preferredHumanId : chooseNextMugHuman();
+      robot.manip = {
+        itemId: item.id,
+        mode: 'one_hand',
+        phase: 'approach_pick',
+        srcType: 'table',
+        destType: 'human',
+        srcSpotId: item.spotId,
+        destSpotId: null,
+        targetHumanId,
+        standX: stand.x,
+        standZ: stand.z,
+        faceYaw: stand.yaw,
+        isLow: srcSpot.height === 'low',
+        timer: 0,
+        detourGoal: null
+      };
+    } else {
+      const destSpotId = chooseFreeDestSpot(item.spotId);
+      robot.manip = {
+        itemId: item.id,
+        mode: item.mode,
+        phase: 'approach_pick',
+        srcType: 'table',
+        destType: 'table',
+        srcSpotId: item.spotId,
+        destSpotId,
+        targetHumanId: null,
+        standX: stand.x,
+        standZ: stand.z,
+        faceYaw: stand.yaw,
+        isLow: srcSpot.height === 'low',
+        timer: 0,
+        detourGoal: null
+      };
+    }
+    robot.goalX = stand.x;
+    robot.goalZ = stand.z;
+    robot.globalPath = planner.plan(robot.x, robot.z, stand.x, stand.z);
+  }
+
   function setRobotGoal(gx, gz, fromUser = false) {
     const safe = projectToFreeFloor(gx, gz, 0.42);
+    // If currently carrying an object, let user steer G1 to the clicked floor spot while holding it!
+    if (robot.manip && (robot.manip.phase === 'approach_place' || robot.manip.phase === 'approach_handover_give')) {
+      robot.manip.detourGoal = { x: safe.x, z: safe.z };
+      robot.goalX = safe.x;
+      robot.goalZ = safe.z;
+      robot.globalPath = planner.plan(robot.x, robot.z, safe.x, safe.z);
+      goalBeacon.position.set(safe.x, 0, safe.z);
+      goalBeacon.visible = true;
+      return;
+    }
+    // Don't interrupt mid-grasp/handover/place animation
+    if (isManipBusy()) return;
+
+    robot.manip = null;
     robot.goalX = safe.x;
     robot.goalZ = safe.z;
     robot.globalPath = planner.plan(robot.x, robot.z, safe.x, safe.z);
@@ -2584,6 +2973,23 @@ async function initIndoorHriDemo() {
   function startGreetHuman(humanId) {
     const target = humans.find((h) => h.id === humanId);
     if (!target) return;
+    // If G1 is currently carrying the mug to a person, redirect delivery straight to the clicked person!
+    if (robot.manip && robot.manip.phase === 'approach_handover_give') {
+      for (const h of humans) h.interacting = false;
+      robot.manip.targetHumanId = target.id;
+      robot.manip.detourGoal = null;
+      goalBeacon.visible = false;
+      return;
+    }
+    // Don't interrupt mid-grasp/handover/place or while carrying the box
+    if (isManipBusy()) return;
+    // If the clicked person is holding the mug, walk over to receive it and return it to a table!
+    const mugItem = items.find((it) => it.id === 'mug');
+    if (mugItem && mugItem.ownerHumanId === target.id) {
+      startManipulationTask('mug');
+      return;
+    }
+    robot.manip = null;
     for (const h of humans) h.interacting = false;
     robot.greetTargetId = target.id;
     robot.greetTimer = 0;
@@ -2597,8 +3003,29 @@ async function initIndoorHriDemo() {
     setRobotGoal(spot.x + randRange(-0.2, 0.2), spot.z + randRange(-0.2, 0.2), false);
   }
 
+  function triggerNextAutoBehavior() {
+    // Showcase bidirectional mug handover (Table->G1->Human & Human->G1->Table), 2-hand box carry, and HRI greets
+    const mugItem = items.find((it) => it.id === 'mug');
+    const step = robot.autoSeqIdx % 6;
+    robot.autoSeqIdx += 1;
+    if (step === 0) {
+      startManipulationTask('mug');
+    } else if (step === 1) {
+      startManipulationTask('box');
+    } else if (step === 2) {
+      startManipulationTask('mug');
+    } else if (step === 3) {
+      const greetId = mugItem && mugItem.ownerHumanId === 0 ? 2 : 0;
+      startGreetHuman(greetId);
+    } else if (step === 4) {
+      startManipulationTask('mug');
+    } else {
+      startManipulationTask('box');
+    }
+  }
+
   // ==========================================================================
-  // Pointer Interaction
+  // Pointer Interaction (Floor, Mug, Box, or Person)
   // ==========================================================================
 
   const raycaster = new THREE.Raycaster();
@@ -2610,7 +3037,8 @@ async function initIndoorHriDemo() {
     startY: 0,
     lastX: 0,
     lastY: 0,
-    hoveredHumanId: null
+    hoveredHumanId: null,
+    hoveredItemId: null
   };
 
   function setNdc(ev) {
@@ -2648,12 +3076,23 @@ async function initIndoorHriDemo() {
     if (ev.pointerType === 'mouse') {
       setNdc(ev);
       raycaster.setFromCamera(ndc, camera);
+
+      const iHits = raycaster.intersectObjects(itemHitMeshes, false);
+      if (iHits.length > 0) {
+        pointer.hoveredItemId = iHits[0].object.userData.itemId;
+        pointer.hoveredHumanId = null;
+        stageEl.classList.add('is-hover-human');
+        return;
+      }
+
       const hits = raycaster.intersectObjects(hitMeshes, false);
       if (hits.length > 0) {
         pointer.hoveredHumanId = hits[0].object.userData.humanId;
+        pointer.hoveredItemId = null;
         stageEl.classList.add('is-hover-human');
       } else {
         pointer.hoveredHumanId = null;
+        pointer.hoveredItemId = null;
         stageEl.classList.remove('is-hover-human');
       }
     }
@@ -2670,6 +3109,12 @@ async function initIndoorHriDemo() {
     if (!pointer.moved) {
       setNdc(ev);
       raycaster.setFromCamera(ndc, camera);
+
+      const iHits = raycaster.intersectObjects(itemHitMeshes, false);
+      if (iHits.length > 0) {
+        startManipulationTask(iHits[0].object.userData.itemId);
+        return;
+      }
 
       const hHits = raycaster.intersectObjects(hitMeshes, false);
       if (hHits.length > 0) {
@@ -2695,19 +3140,41 @@ async function initIndoorHriDemo() {
   // ==========================================================================
 
   function updateHumans(dt, elapsed) {
+    const mugItem = items.find((it) => it.id === 'mug');
+    const activeManip = robot.manip;
+
     for (let i = 0; i < humans.length; i++) {
       const h = humans[i];
+      const hasMug = !!(mugItem && mugItem.ownerHumanId === h.id);
+      h.holdMugBlend = damp(h.holdMugBlend, hasMug ? 1.0 : 0.0, 5.5, dt);
+
+      const isHandoverTarget = !!(
+        activeManip &&
+        activeManip.targetHumanId === h.id &&
+        (activeManip.phase === 'approach_handover_give' ||
+          activeManip.phase === 'handover_give' ||
+          activeManip.phase === 'approach_handover_take' ||
+          activeManip.phase === 'handover_take')
+      );
+      const isActiveExchange = !!(
+        activeManip &&
+        activeManip.targetHumanId === h.id &&
+        (activeManip.phase === 'handover_give' || activeManip.phase === 'handover_take') &&
+        activeManip.timer < 1.32
+      );
 
       if (h.seated) {
         const dxR = robot.x - h.x;
         const dzR = robot.z - h.z;
         const distR = Math.hypot(dxR, dzR);
         const isGreeted = robot.greetTargetId === h.id && distR < 2.05;
-        h.interacting = isGreeted;
-        h.waveBlend = damp(h.waveBlend, isGreeted && distR < 1.6 ? 1.0 : 0.0, 5.5, dt);
+        const isHandoverNear = isHandoverTarget && distR < 2.35;
+        h.interacting = isGreeted || isHandoverNear;
+        h.waveBlend = damp(h.waveBlend, isGreeted && distR < 1.6 && !hasMug && !isHandoverTarget ? 1.0 : 0.0, 5.5, dt);
+        h.handoverBlend = damp(h.handoverBlend, isActiveExchange ? 1.0 : 0.0, 6.2, dt);
 
         const toRobotYaw = Math.atan2(dxR, dzR);
-        const targetHead = distR < 3.0 || isGreeted
+        const targetHead = distR < 3.0 || isGreeted || isHandoverNear
           ? clamp(wrapAngle(toRobotYaw - h.yaw), -0.95, 0.95)
           : Math.sin(elapsed * 0.45) * 0.22;
         h.headYaw = damp(h.headYaw, targetHead, 4.5, dt);
@@ -2716,17 +3183,23 @@ async function initIndoorHriDemo() {
         continue;
       }
 
-      if (robot.greetTargetId === h.id) {
+      if (robot.greetTargetId === h.id || isHandoverTarget) {
         const dxR = robot.x - h.x;
         const dzR = robot.z - h.z;
         const distR = Math.hypot(dxR, dzR);
-        if (distR < 2.2) {
+        if (distR < 2.25 || isActiveExchange) {
           h.interacting = true;
-          h.vx = damp(h.vx, 0, 7.0, dt);
-          h.vz = damp(h.vz, 0, 7.0, dt);
-          h.yaw = dampAngle(h.yaw, Math.atan2(dxR, dzR), 6.2, dt);
+          h.vx = damp(h.vx, 0, 7.5, dt);
+          h.vz = damp(h.vz, 0, 7.5, dt);
+          h.yaw = dampAngle(h.yaw, Math.atan2(dxR, dzR), 6.8, dt);
           h.headYaw = damp(h.headYaw, 0, 6.0, dt);
-          h.waveBlend = damp(h.waveBlend, distR < 1.55 ? 1.0 : 0.0, 5.5, dt);
+          h.waveBlend = damp(
+            h.waveBlend,
+            robot.greetTargetId === h.id && distR < 1.55 && !hasMug && !isHandoverTarget ? 1.0 : 0.0,
+            5.5,
+            dt
+          );
+          h.handoverBlend = damp(h.handoverBlend, isActiveExchange ? 1.0 : 0.0, 6.2, dt);
           animateStandingHuman(h, dt, elapsed);
           continue;
         }
@@ -2734,6 +3207,7 @@ async function initIndoorHriDemo() {
 
       h.interacting = false;
       h.waveBlend = damp(h.waveBlend, 0, 6.0, dt);
+      h.handoverBlend = damp(h.handoverBlend, 0, 6.0, dt);
 
       const curStation = h.stations[h.stationIdx];
       if (h.dwellTimer > 0) {
@@ -2832,9 +3306,15 @@ async function initIndoorHriDemo() {
     h.mesh.rightLeg.knee.rotation.x = 1.42;
 
     const breath = Math.sin(elapsed * 1.8) * 0.015;
-    h.mesh.torsoGroup.rotation.x = damp(h.mesh.torsoGroup.rotation.x, lerp(-0.08 + breath, 0.07, h.waveBlend), 5.0, dt);
+    const seatedTorsoTarget = lerp(
+      lerp(lerp(-0.08 + breath, -0.04 + breath, h.holdMugBlend), 0.07, h.waveBlend),
+      0.16,
+      h.handoverBlend
+    );
+    h.mesh.torsoGroup.rotation.x = damp(h.mesh.torsoGroup.rotation.x, seatedTorsoTarget, 5.5, dt);
     h.mesh.headGroup.rotation.y = h.headYaw;
-    h.mesh.headGroup.rotation.x = damp(h.mesh.headGroup.rotation.x, lerp(0.14, -0.1, h.waveBlend), 5.0, dt);
+    const seatedHeadTarget = lerp(lerp(0.14, -0.1, h.waveBlend), -0.06, h.handoverBlend);
+    h.mesh.headGroup.rotation.x = damp(h.mesh.headGroup.rotation.x, seatedHeadTarget, 5.5, dt);
 
     // Left arm rests calmly holding book/armrest
     h.mesh.leftArm.shoulder.rotation.x = -0.44;
@@ -2842,12 +3322,20 @@ async function initIndoorHriDemo() {
     h.mesh.leftArm.elbow.rotation.x = -1.08;
 
     const waveOsc = Math.sin(elapsed * 7.4) * 0.32;
-    h.mesh.rightArm.shoulder.rotation.x = damp(h.mesh.rightArm.shoulder.rotation.x, lerp(-0.38, -2.2, h.waveBlend), 8.5, dt);
-    h.mesh.rightArm.shoulder.rotation.z = damp(h.mesh.rightArm.shoulder.rotation.z, lerp(-0.14, 0.34 + waveOsc * 0.2, h.waveBlend), 8.5, dt);
-    h.mesh.rightArm.elbow.rotation.x = damp(h.mesh.rightArm.elbow.rotation.x, lerp(-1.02, -0.28, h.waveBlend), 8.5, dt);
-    h.mesh.rightArm.elbow.rotation.z = damp(h.mesh.rightArm.elbow.rotation.z, lerp(0, 0.22 + waveOsc, h.waveBlend), 8.5, dt);
+    const rShXBase = lerp(-0.38, -0.62, h.holdMugBlend);
+    const rShZBase = lerp(-0.14, 0.04, h.holdMugBlend);
+    const rElXBase = lerp(-1.02, -1.16, h.holdMugBlend);
+    const rShX = lerp(lerp(rShXBase, -2.2, h.waveBlend), -1.48, h.handoverBlend);
+    const rShZ = lerp(lerp(rShZBase, 0.34 + waveOsc * 0.2, h.waveBlend), 0.38, h.handoverBlend);
+    const rElX = lerp(lerp(rElXBase, -0.28, h.waveBlend), -0.22, h.handoverBlend);
+    const rElZ = lerp(lerp(0, 0.22 + waveOsc, h.waveBlend), 0, h.handoverBlend);
+    h.mesh.rightArm.shoulder.rotation.x = damp(h.mesh.rightArm.shoulder.rotation.x, rShX, 8.5, dt);
+    h.mesh.rightArm.shoulder.rotation.z = damp(h.mesh.rightArm.shoulder.rotation.z, rShZ, 8.5, dt);
+    h.mesh.rightArm.elbow.rotation.x = damp(h.mesh.rightArm.elbow.rotation.x, rElX, 8.5, dt);
+    h.mesh.rightArm.elbow.rotation.z = damp(h.mesh.rightArm.elbow.rotation.z, rElZ, 8.5, dt);
 
-    if (h.interacting || robot.greetTargetId === h.id) {
+    const isHandoverActive = !!(robot.manip && robot.manip.targetHumanId === h.id);
+    if (h.interacting || robot.greetTargetId === h.id || isHandoverActive) {
       h.mesh.spaceRingMat.color.setHex(0x10b981);
       h.mesh.spaceRingMat.opacity = 0.52;
     } else {
@@ -2871,16 +3359,26 @@ async function initIndoorHriDemo() {
     h.mesh.leftLeg.knee.rotation.x = damp(h.mesh.leftLeg.knee.rotation.x, Math.max(0, -Math.cos(h.gaitPhase)) * speedNorm * 0.45, 10, dt);
     h.mesh.rightLeg.knee.rotation.x = damp(h.mesh.rightLeg.knee.rotation.x, Math.max(0, -Math.cos(h.gaitPhase + Math.PI)) * speedNorm * 0.45, 10, dt);
 
-    // Left arm carries prop steadily (slight elbow bend for mug/notebook)
-    const propBend = h.id === 1 ? -0.95 : -0.42;
-    h.mesh.leftArm.shoulder.rotation.x = damp(h.mesh.leftArm.shoulder.rotation.x, -s * 0.35 - 0.14, 10, dt);
+    // Left arm carries notebook steadily for resident #0; swings naturally for resident #1
+    const propBend = h.id === 0 ? -0.42 : -0.18 - Math.max(0, s) * 0.18;
+    h.mesh.leftArm.shoulder.rotation.x = damp(h.mesh.leftArm.shoulder.rotation.x, -s * (h.id === 0 ? 0.35 : 0.65) - (h.id === 0 ? 0.14 : 0), 10, dt);
     h.mesh.leftArm.elbow.rotation.x = damp(h.mesh.leftArm.elbow.rotation.x, propBend, 10, dt);
 
+    h.mesh.torsoGroup.rotation.x = damp(h.mesh.torsoGroup.rotation.x, lerp(0, 0.06, h.handoverBlend), 6.0, dt);
+
     const waveOsc = Math.sin(elapsed * 7.6 + h.id * 1.4) * 0.32;
-    h.mesh.rightArm.shoulder.rotation.x = damp(h.mesh.rightArm.shoulder.rotation.x, lerp(s * 0.7, -2.25, h.waveBlend), 9, dt);
-    h.mesh.rightArm.shoulder.rotation.z = damp(h.mesh.rightArm.shoulder.rotation.z, lerp(0, 0.34 + waveOsc * 0.2, h.waveBlend), 9, dt);
-    h.mesh.rightArm.elbow.rotation.x = damp(h.mesh.rightArm.elbow.rotation.x, lerp(-0.16 - Math.max(0, -s) * 0.2, -0.26, h.waveBlend), 9, dt);
-    h.mesh.rightArm.elbow.rotation.z = damp(h.mesh.rightArm.elbow.rotation.z, lerp(0, 0.22 + waveOsc, h.waveBlend), 9, dt);
+    const hoShX = h.id === 0 ? -0.9 : -0.94;
+    const rShXBase = lerp(s * 0.7, -0.34 + s * 0.08, h.holdMugBlend);
+    const rShZBase = lerp(0, 0.04, h.holdMugBlend);
+    const rElXBase = lerp(-0.16 - Math.max(0, -s) * 0.2, -1.24, h.holdMugBlend);
+    const rShX = lerp(lerp(rShXBase, -2.25, h.waveBlend), hoShX, h.handoverBlend);
+    const rShZ = lerp(lerp(rShZBase, 0.34 + waveOsc * 0.2, h.waveBlend), 0.38, h.handoverBlend);
+    const rElX = lerp(lerp(rElXBase, -0.26, h.waveBlend), -0.34, h.handoverBlend);
+    const rElZ = lerp(lerp(0, 0.22 + waveOsc, h.waveBlend), 0, h.handoverBlend);
+    h.mesh.rightArm.shoulder.rotation.x = damp(h.mesh.rightArm.shoulder.rotation.x, rShX, 9, dt);
+    h.mesh.rightArm.shoulder.rotation.z = damp(h.mesh.rightArm.shoulder.rotation.z, rShZ, 9, dt);
+    h.mesh.rightArm.elbow.rotation.x = damp(h.mesh.rightArm.elbow.rotation.x, rElX, 9, dt);
+    h.mesh.rightArm.elbow.rotation.z = damp(h.mesh.rightArm.elbow.rotation.z, rElZ, 9, dt);
 
     h.mesh.headGroup.rotation.y = h.headYaw;
 
@@ -2889,7 +3387,8 @@ async function initIndoorHriDemo() {
     h.mesh.body.position.y = walkBob + idleBob;
 
     const dRob = Math.hypot(h.x - robot.x, h.z - robot.z);
-    if (h.interacting || robot.greetTargetId === h.id) {
+    const isHandoverActive = !!(robot.manip && robot.manip.targetHumanId === h.id);
+    if (h.interacting || robot.greetTargetId === h.id || isHandoverActive) {
       h.mesh.spaceRingMat.color.setHex(0x10b981);
       h.mesh.spaceRingMat.opacity = 0.58;
     } else if (dRob < 1.8) {
@@ -2941,7 +3440,287 @@ async function initIndoorHriDemo() {
       }
     }
 
-    robot.autoGreetCooldown = Math.max(0, robot.autoGreetCooldown - dt);
+    // ========================================================================
+    // Active Mobile Manipulation Phases (1-Hand Mug Handover / 2-Hand Box)
+    // ========================================================================
+    let handoverApproachHuman = null;
+
+    if (robot.manip) {
+      const m = robot.manip;
+      const item = items.find((it) => it.id === m.itemId);
+      if (!item) {
+        robot.manip = null;
+      } else if (m.phase === 'handover_give' || m.phase === 'handover_take') {
+        const partner = humans.find((h) => h.id === m.targetHumanId);
+        if (!partner) {
+          robot.manip = null;
+        } else {
+          robot.state = 'HANDOVER';
+          robot.vx = damp(robot.vx, 0, 9.0, dt);
+          robot.vz = damp(robot.vz, 0, 9.0, dt);
+
+          if (partner.seated) {
+            robot.x = damp(robot.x, m.standX, 5.5, dt);
+            robot.z = damp(robot.z, m.standZ, 5.5, dt);
+          } else {
+            const dxP = robot.x - partner.x;
+            const dzP = robot.z - partner.z;
+            const dP = Math.hypot(dxP, dzP);
+            const nx = dP > 1e-4 ? dxP / dP : Math.sin(partner.yaw);
+            const nz = dP > 1e-4 ? dzP / dP : Math.cos(partner.yaw);
+            const idealPos = projectToFreeFloor(partner.x + nx * 0.86, partner.z + nz * 0.86, 0.35);
+            robot.x = damp(robot.x, idealPos.x, 5.5, dt);
+            robot.z = damp(robot.z, idealPos.z, 5.5, dt);
+          }
+
+          const faceYaw = Math.atan2(partner.x - robot.x, partner.z - robot.z);
+          robot.yaw = dampAngle(robot.yaw, faceYaw, 7.5, dt);
+          robot.headYaw = damp(robot.headYaw, 0, 7.5, dt);
+          const hoPitch = humanoid.isG1
+            ? (partner.seated ? 0.14 : -0.06)
+            : (partner.seated ? 0.2 : 0.0);
+          robot.headPitch = damp(robot.headPitch, hoPitch, 6.5, dt);
+          robot.waveBlend = damp(robot.waveBlend, 0, 7.0, dt);
+          robot.yieldBlend = damp(robot.yieldBlend, 0, 7.0, dt);
+          robot.reachBlend = damp(robot.reachBlend, 0, 7.0, dt);
+          robot.carryMode = 'one_hand';
+          robot.handoverSeated = partner.seated;
+
+          m.timer += dt;
+          const extending = m.timer < 1.32;
+          if (m.phase === 'handover_give') {
+            robot.handoverBlend = damp(robot.handoverBlend, extending ? 1.0 : 0.0, 6.2, dt);
+            robot.carryBlend = damp(robot.carryBlend, 0.0, 6.5, dt);
+            if (m.timer >= 0.96 && item.held) {
+              item.held = false;
+              item.ownerHumanId = partner.id;
+              item.spotId = null;
+              item.gripBlend = 0;
+            }
+            if (m.timer >= 1.95) {
+              partner.interacting = false;
+              robot.manip = null;
+              robot.carryMode = null;
+              robot.pauseTimer = 0;
+              pickNextRobotSpot();
+            }
+          } else {
+            robot.handoverBlend = damp(robot.handoverBlend, extending ? 1.0 : 0.0, 6.2, dt);
+            robot.carryBlend = damp(robot.carryBlend, extending ? 0.0 : 1.0, 6.0, dt);
+            if (m.timer >= 0.96 && !item.held) {
+              item.ownerHumanId = null;
+              item.held = true;
+              item.spotId = null;
+              item.gripBlend = 0;
+            }
+            if (m.timer >= 1.95) {
+              const spotTaken = items.some((it) => it.id !== item.id && !it.held && it.spotId === m.destSpotId);
+              if (!m.destSpotId || spotTaken) {
+                m.destSpotId = chooseFreeDestSpot(null);
+              }
+              const destSpot = TABLE_SPOTS[m.destSpotId];
+              const destStand = getStandPoseForSpot(destSpot, m.mode);
+              m.standX = destStand.x;
+              m.standZ = destStand.z;
+              m.faceYaw = destStand.yaw;
+              m.isLow = destSpot.height === 'low';
+              m.phase = 'approach_place';
+              m.timer = 0;
+              partner.interacting = false;
+              robot.goalX = destStand.x;
+              robot.goalZ = destStand.z;
+              robot.globalPath = planner.plan(robot.x, robot.z, destStand.x, destStand.z);
+            }
+          }
+
+          animateHumanoid(dt, elapsed);
+          updateManipulatedItems(dt);
+          updatePathVisuals(false);
+          updateHriArc(partner, 0x10b981, elapsed);
+          return;
+        }
+      } else if (m.phase === 'pick_reach' || m.phase === 'pick_lift' || m.phase === 'place_reach' || m.phase === 'place_retract') {
+        robot.state = 'MANIP';
+        robot.vx = damp(robot.vx, 0, 9.0, dt);
+        robot.vz = damp(robot.vz, 0, 9.0, dt);
+        // Settle gently onto exact stand coordinates while aligning body cleanly to table
+        robot.x = damp(robot.x, m.standX, 5.5, dt);
+        robot.z = damp(robot.z, m.standZ, 5.5, dt);
+        robot.yaw = dampAngle(robot.yaw, m.faceYaw, 7.2, dt);
+        robot.headYaw = damp(robot.headYaw, 0, 7.0, dt);
+        robot.headPitch = damp(robot.headPitch, m.isLow ? 0.34 : 0.16, 6.5, dt);
+        robot.waveBlend = damp(robot.waveBlend, 0, 7.0, dt);
+        robot.yieldBlend = damp(robot.yieldBlend, 0, 7.0, dt);
+        robot.handoverBlend = damp(robot.handoverBlend, 0, 7.0, dt);
+        robot.carryMode = m.mode;
+        robot.reachLow = m.isLow;
+
+        m.timer += dt;
+        if (m.phase === 'pick_reach') {
+          robot.reachBlend = damp(robot.reachBlend, 1.0, 5.8, dt);
+          robot.carryBlend = damp(robot.carryBlend, 0.0, 6.0, dt);
+          if (m.timer >= 0.78 && !item.held) {
+            item.held = true;
+            item.spotId = null;
+            item.ownerHumanId = null;
+            item.gripBlend = 0;
+          }
+          if (m.timer >= 1.05) {
+            m.phase = 'pick_lift';
+            m.timer = 0;
+          }
+        } else if (m.phase === 'pick_lift') {
+          robot.reachBlend = damp(robot.reachBlend, 0.0, 5.2, dt);
+          robot.carryBlend = damp(robot.carryBlend, 1.0, 5.8, dt);
+          if (m.timer >= 0.8) {
+            if (m.destType === 'human') {
+              const targetH = humans.find((h) => h.id === m.targetHumanId) || humans[2];
+              const stand = getHandoverStandPose(targetH);
+              m.targetHumanId = targetH.id;
+              m.standX = stand.x;
+              m.standZ = stand.z;
+              m.isLow = false;
+              m.phase = 'approach_handover_give';
+              m.timer = 0;
+              m.detourGoal = null;
+              robot.goalX = stand.x;
+              robot.goalZ = stand.z;
+              robot.globalPath = planner.plan(robot.x, robot.z, stand.x, stand.z);
+            } else {
+              const destSpot = TABLE_SPOTS[m.destSpotId];
+              const destStand = getStandPoseForSpot(destSpot, m.mode);
+              m.standX = destStand.x;
+              m.standZ = destStand.z;
+              m.faceYaw = destStand.yaw;
+              m.isLow = destSpot.height === 'low';
+              m.phase = 'approach_place';
+              m.timer = 0;
+              robot.goalX = destStand.x;
+              robot.goalZ = destStand.z;
+              robot.globalPath = planner.plan(robot.x, robot.z, destStand.x, destStand.z);
+            }
+          }
+        } else if (m.phase === 'place_reach') {
+          robot.reachBlend = damp(robot.reachBlend, 1.0, 5.6, dt);
+          robot.carryBlend = damp(robot.carryBlend, 0.0, 6.0, dt);
+          if (m.timer >= 0.78 && item.held) {
+            item.held = false;
+            item.ownerHumanId = null;
+            item.spotId = m.destSpotId;
+            const dSpot = TABLE_SPOTS[m.destSpotId];
+            item.x = dSpot.x;
+            item.y = dSpot.surfaceY + item.halfH;
+            item.z = dSpot.z;
+            item.yaw = m.faceYaw;
+          }
+          if (m.timer >= 1.05) {
+            m.phase = 'place_retract';
+            m.timer = 0;
+          }
+        } else if (m.phase === 'place_retract') {
+          robot.reachBlend = damp(robot.reachBlend, 0.0, 5.6, dt);
+          robot.carryBlend = damp(robot.carryBlend, 0.0, 6.0, dt);
+          if (m.timer >= 0.72) {
+            robot.manip = null;
+            robot.carryMode = null;
+            robot.pauseTimer = 0;
+            pickNextRobotSpot();
+          }
+        }
+
+        animateHumanoid(dt, elapsed);
+        updateManipulatedItems(dt);
+        updatePathVisuals(false);
+        hideHriArc();
+        return;
+      } else {
+        // Walking to pickup spot, approaching person for handover, or carrying object to table
+        robot.carryMode = m.mode;
+        robot.reachLow = m.isLow;
+        robot.reachBlend = damp(robot.reachBlend, 0.0, 6.5, dt);
+        robot.handoverBlend = damp(robot.handoverBlend, 0.0, 6.5, dt);
+        robot.carryBlend = damp(
+          robot.carryBlend,
+          m.phase === 'approach_place' || m.phase === 'approach_handover_give' ? 1.0 : 0.0,
+          6.0,
+          dt
+        );
+
+        if (m.phase === 'approach_pick') {
+          const distPick = Math.hypot(m.standX - robot.x, m.standZ - robot.z);
+          if (distPick < 0.24) {
+            m.phase = 'pick_reach';
+            m.timer = 0;
+            animateHumanoid(dt, elapsed);
+            updateManipulatedItems(dt);
+            updatePathVisuals(false);
+            hideHriArc();
+            return;
+          }
+        } else if (m.phase === 'approach_place') {
+          if (m.detourGoal) {
+            const dDetour = Math.hypot(m.detourGoal.x - robot.x, m.detourGoal.z - robot.z);
+            if (dDetour < 0.34) {
+              m.detourGoal = null;
+              goalBeacon.visible = false;
+              robot.goalX = m.standX;
+              robot.goalZ = m.standZ;
+              robot.globalPath = planner.plan(robot.x, robot.z, m.standX, m.standZ);
+            }
+          } else {
+            const distPlace = Math.hypot(m.standX - robot.x, m.standZ - robot.z);
+            if (distPlace < 0.24) {
+              m.phase = 'place_reach';
+              m.timer = 0;
+              animateHumanoid(dt, elapsed);
+              updateManipulatedItems(dt);
+              updatePathVisuals(false);
+              hideHriArc();
+              return;
+            }
+          }
+        } else if (m.phase === 'approach_handover_give' || m.phase === 'approach_handover_take') {
+          const partner = humans.find((h) => h.id === m.targetHumanId);
+          if (!partner) {
+            robot.manip = null;
+          } else if (m.detourGoal) {
+            const dDetour = Math.hypot(m.detourGoal.x - robot.x, m.detourGoal.z - robot.z);
+            if (dDetour < 0.34) {
+              m.detourGoal = null;
+              goalBeacon.visible = false;
+            }
+          } else {
+            handoverApproachHuman = partner;
+            const stand = getHandoverStandPose(partner);
+            m.standX = stand.x;
+            m.standZ = stand.z;
+            robot.goalX = stand.x;
+            robot.goalZ = stand.z;
+            robot.globalPath = planner.plan(robot.x, robot.z, stand.x, stand.z);
+
+            const dPartner = Math.hypot(partner.x - robot.x, partner.z - robot.z);
+            const dStand = Math.hypot(stand.x - robot.x, stand.z - robot.z);
+            const stopDist = partner.seated ? 1.15 : 1.04;
+            if (dPartner <= stopDist || dStand < 0.24) {
+              m.phase = m.phase === 'approach_handover_give' ? 'handover_give' : 'handover_take';
+              m.timer = 0;
+              animateHumanoid(dt, elapsed);
+              updateManipulatedItems(dt);
+              updatePathVisuals(false);
+              updateHriArc(partner, 0x10b981, elapsed);
+              return;
+            }
+          }
+        }
+      }
+    } else {
+      robot.reachBlend = damp(robot.reachBlend, 0.0, 6.5, dt);
+      robot.carryBlend = damp(robot.carryBlend, 0.0, 6.5, dt);
+      robot.handoverBlend = damp(robot.handoverBlend, 0.0, 6.5, dt);
+      if (robot.reachBlend < 0.01 && robot.carryBlend < 0.01 && robot.handoverBlend < 0.01) {
+        robot.carryMode = null;
+      }
+    }
 
     let targetGoalX = robot.goalX;
     let targetGoalZ = robot.goalZ;
@@ -2973,16 +3752,15 @@ async function initIndoorHriDemo() {
           robot.yieldBlend = damp(robot.yieldBlend, 0.0, 6.0, dt);
           robot.greetTimer += dt;
 
-          if (robot.greetTimer > 3.2) {
+          if (robot.greetTimer > 3.1) {
             greetHuman.interacting = false;
             robot.greetTargetId = null;
             robot.greetTimer = 0;
-            robot.autoGreetCooldown = 7.2;
-            robot.nextGreetIdx = (robot.nextGreetIdx + 1) % humans.length;
-            pickNextRobotSpot();
+            triggerNextAutoBehavior();
           }
 
           animateHumanoid(dt, elapsed);
+          updateManipulatedItems(dt);
           updatePathVisuals(false);
           updateHriArc(greetHuman, 0x10b981, elapsed);
           return;
@@ -3008,7 +3786,7 @@ async function initIndoorHriDemo() {
       }
     }
 
-    if (!isGreetApproach) {
+    if (!isGreetApproach && !robot.manip) {
       const distToGoal = Math.hypot(targetGoalX - robot.x, targetGoalZ - robot.z);
       if (distToGoal < 0.34) {
         robot.state = 'IDLE';
@@ -3027,15 +3805,17 @@ async function initIndoorHriDemo() {
         }
 
         robot.pauseTimer += dt;
-        if (robot.pauseTimer > 1.25) {
+        if (robot.pauseTimer > 1.15) {
           robot.pauseTimer = 0;
-          if (!robot.userGoalActive && robot.autoGreetCooldown <= 0 && humans.length > 0) {
-            startGreetHuman(humans[robot.nextGreetIdx % humans.length].id);
+          if (!robot.userGoalActive) {
+            triggerNextAutoBehavior();
           } else {
+            robot.userGoalActive = false;
             pickNextRobotSpot();
           }
         }
         animateHumanoid(dt, elapsed);
+        updateManipulatedItems(dt);
         updatePathVisuals(false);
         hideHriArc();
         return;
@@ -3100,6 +3880,11 @@ async function initIndoorHriDemo() {
             if (dg < 0.92) cost += (0.92 - dg) * 16.0;
             continue;
           }
+          if (handoverApproachHuman && hum.id === handoverApproachHuman.id) {
+            const dg = Math.hypot(rx - hum.x, rz - hum.z);
+            if (dg < 0.78) cost += (0.78 - dg) * 18.0;
+            continue;
+          }
 
           const px = hum.x + hum.vx * t;
           const pz = hum.z + hum.vz * t;
@@ -3156,6 +3941,13 @@ async function initIndoorHriDemo() {
       gazePitch = greetHuman.seated ? 0.12 : 0;
       robot.waveBlend = damp(robot.waveBlend, 0, 5.5, dt);
       robot.yieldBlend = damp(robot.yieldBlend, 0, 5.5, dt);
+    } else if (handoverApproachHuman) {
+      robot.state = 'HANDOVER';
+      const toH = Math.atan2(handoverApproachHuman.x - robot.x, handoverApproachHuman.z - robot.z);
+      gazeYaw = clamp(wrapAngle(toH - robot.yaw), -0.9, 0.9);
+      gazePitch = handoverApproachHuman.seated ? 0.12 : 0;
+      robot.waveBlend = damp(robot.waveBlend, 0, 5.5, dt);
+      robot.yieldBlend = damp(robot.yieldBlend, 0, 5.5, dt);
     } else if (bestSpeedScale <= 0.3 && nearestHuman && !nearestHuman.seated && minHumanDist < 2.0) {
       robot.state = 'YIELDING';
       yieldingHuman = nearestHuman;
@@ -3180,10 +3972,13 @@ async function initIndoorHriDemo() {
     robot.headPitch = damp(robot.headPitch, gazePitch, 6.0, dt);
 
     animateHumanoid(dt, elapsed);
+    updateManipulatedItems(dt);
     updatePathVisuals(true, bestVx, bestVz);
 
     if (isGreetApproach && greetHuman) {
       updateHriArc(greetHuman, 0x10b981, elapsed);
+    } else if (handoverApproachHuman && Math.hypot(handoverApproachHuman.x - robot.x, handoverApproachHuman.z - robot.z) < 2.8) {
+      updateHriArc(handoverApproachHuman, 0x10b981, elapsed);
     } else if (yieldingHuman) {
       updateHriArc(yieldingHuman, 0xd97706, elapsed);
     } else {
@@ -3202,57 +3997,124 @@ async function initIndoorHriDemo() {
     const p = robot.gaitPhase;
     const stride = speedNorm * 0.52;
 
-    humanoid.leftLeg.hip.rotation.x = damp(humanoid.leftLeg.hip.rotation.x, Math.sin(p) * stride, 12, dt);
-    humanoid.rightLeg.hip.rotation.x = damp(humanoid.rightLeg.hip.rotation.x, Math.sin(p + Math.PI) * stride, 12, dt);
-    humanoid.leftLeg.knee.rotation.x = damp(humanoid.leftLeg.knee.rotation.x, Math.max(0, -Math.cos(p)) * speedNorm * 0.58, 12, dt);
-    humanoid.rightLeg.knee.rotation.x = damp(humanoid.rightLeg.knee.rotation.x, Math.max(0, -Math.cos(p + Math.PI)) * speedNorm * 0.58, 12, dt);
+    // Whole-body knee squat when reaching down to pick/place on tables, plus gentle dip for seated handover
+    const squatAmt = Math.max(
+      robot.reachBlend * (robot.reachLow ? 1.0 : 0.28),
+      robot.handoverBlend * (robot.handoverSeated ? 0.14 : 0.0)
+    );
+    const hipLTarget = lerp(Math.sin(p) * stride, -0.68, squatAmt);
+    const hipRTarget = lerp(Math.sin(p + Math.PI) * stride, -0.68, squatAmt);
+    const kneeLTarget = lerp(Math.max(0, -Math.cos(p)) * speedNorm * 0.58, 1.28, squatAmt);
+    const kneeRTarget = lerp(Math.max(0, -Math.cos(p + Math.PI)) * speedNorm * 0.58, 1.28, squatAmt);
 
-    humanoid.leftLeg.foot.rotation.x = -humanoid.leftLeg.hip.rotation.x * 0.35 - humanoid.leftLeg.knee.rotation.x * 0.45;
-    humanoid.rightLeg.foot.rotation.x = -humanoid.rightLeg.hip.rotation.x * 0.35 - humanoid.rightLeg.knee.rotation.x * 0.45;
+    humanoid.leftLeg.hip.rotation.x = damp(humanoid.leftLeg.hip.rotation.x, hipLTarget, 11, dt);
+    humanoid.rightLeg.hip.rotation.x = damp(humanoid.rightLeg.hip.rotation.x, hipRTarget, 11, dt);
+    humanoid.leftLeg.knee.rotation.x = damp(humanoid.leftLeg.knee.rotation.x, kneeLTarget, 11, dt);
+    humanoid.rightLeg.knee.rotation.x = damp(humanoid.rightLeg.knee.rotation.x, kneeRTarget, 11, dt);
 
-    const walkBob = Math.abs(Math.cos(p)) * 0.024 * speedNorm;
-    const idleBreath = Math.sin(elapsed * 2.1) * 0.006 * (1 - speedNorm);
+    const footCompL = lerp(-humanoid.leftLeg.hip.rotation.x * 0.35 - humanoid.leftLeg.knee.rotation.x * 0.45, -0.6, squatAmt);
+    const footCompR = lerp(-humanoid.rightLeg.hip.rotation.x * 0.35 - humanoid.rightLeg.knee.rotation.x * 0.45, -0.6, squatAmt);
+    humanoid.leftLeg.foot.rotation.x = footCompL;
+    humanoid.rightLeg.foot.rotation.x = footCompR;
+
+    const walkBob = Math.abs(Math.cos(p)) * 0.024 * speedNorm * (1 - squatAmt);
+    const idleBreath = Math.sin(elapsed * 2.1) * 0.006 * (1 - speedNorm) * (1 - squatAmt);
     const basePelvisY = humanoid.isG1 ? 0.792 : 0.855;
-    humanoid.pelvis.position.y = basePelvisY + walkBob + idleBreath;
-    humanoid.torso.rotation.x = damp(humanoid.torso.rotation.x, speedNorm * 0.075, 8, dt);
+    const squatDrop = robot.reachBlend * (robot.reachLow ? 0.215 : 0.068) + robot.handoverBlend * (robot.handoverSeated ? 0.025 : 0.0);
+    humanoid.pelvis.position.y = basePelvisY - squatDrop + walkBob + idleBreath;
+
+    const reachTorsoPitch = robot.reachLow ? 0.52 : 0.3;
+    const carryTorsoPitch = robot.carryMode === 'two_hand' ? 0.04 : 0.03;
+    const handoverTorsoPitch = robot.handoverSeated ? 0.16 : 0.05;
+    const targetTorsoPitch = lerp(
+      lerp(lerp(speedNorm * 0.075, carryTorsoPitch, robot.carryBlend), reachTorsoPitch, robot.reachBlend),
+      handoverTorsoPitch,
+      robot.handoverBlend
+    );
+    humanoid.torso.rotation.x = damp(humanoid.torso.rotation.x, targetTorsoPitch, 8, dt);
 
     const waveOsc = Math.sin(elapsed * 7.6) * 0.34;
+    const isTwoHand = robot.carryMode === 'two_hand';
+    const isOneHand = robot.carryMode === 'one_hand';
+
     if (humanoid.isG1) {
-      // Official Unitree G1 articulation: waist_yaw shares gaze smoothly, forearms rest at +1.05 rad
-      const torsoYawTarget = -Math.sin(p) * 0.07 * speedNorm + robot.headYaw * 0.45;
+      // Official Unitree G1 whole-body articulation (gait + gaze + 1-hand mug handover + 2-hand box)
+      const manipMask = Math.max(robot.reachBlend, robot.handoverBlend, isTwoHand ? robot.carryBlend : 0);
+      const torsoYawTarget = (-Math.sin(p) * 0.07 * speedNorm) * (1 - manipMask) + robot.headYaw * (1 - Math.max(robot.reachBlend, robot.handoverBlend)) * 0.45;
       humanoid.torso.rotation.y = damp(humanoid.torso.rotation.y, torsoYawTarget, 8, dt);
 
+      // Left arm: swings naturally normally & during 1-hand mug carry; clamps box symmetrically in 2-hand mode
       const lSwing = -Math.sin(p) * stride * 0.72 + 0.1;
-      humanoid.leftArm.shoulder.rotation.x = damp(humanoid.leftArm.shoulder.rotation.x, lSwing, 10, dt);
-      humanoid.leftArm.shoulder.rotation.z = damp(humanoid.leftArm.shoulder.rotation.z, 0.16, 10, dt);
-      humanoid.leftArm.elbow.rotation.x = damp(humanoid.leftArm.elbow.rotation.x, 1.05 - Math.max(0, -lSwing) * 0.32, 10, dt);
+      let targetLShX = lSwing;
+      let targetLShZ = 0.16;
+      let targetLElX = 1.05 - Math.max(0, -lSwing) * 0.32;
+      let targetLElY = 0;
+      if (isTwoHand) {
+        const reachShX = robot.reachLow ? -0.5 : -0.55;
+        const reachElX = robot.reachLow ? 0.65 : 0.38;
+        targetLShX = lerp(lerp(lSwing, -0.3, robot.carryBlend), reachShX, robot.reachBlend);
+        targetLShZ = lerp(lerp(0.16, -0.02, robot.carryBlend), -0.02, robot.reachBlend);
+        targetLElX = lerp(lerp(targetLElX, -0.08, robot.carryBlend), reachElX, robot.reachBlend);
+        targetLElY = lerp(lerp(0, -0.06, robot.carryBlend), -0.06, robot.reachBlend);
+      }
+      humanoid.leftArm.shoulder.rotation.x = damp(humanoid.leftArm.shoulder.rotation.x, targetLShX, 10, dt);
+      humanoid.leftArm.shoulder.rotation.z = damp(humanoid.leftArm.shoulder.rotation.z, targetLShZ, 10, dt);
+      humanoid.leftArm.elbow.rotation.x = damp(humanoid.leftArm.elbow.rotation.x, targetLElX, 10, dt);
+      humanoid.leftArm.elbow.rotation.y = damp(humanoid.leftArm.elbow.rotation.y, targetLElY, 10, dt);
 
+      // Right arm: swings naturally | yields | waves | carries/hands mug (1-hand) | carries box (2-hand)
       const rSwing = Math.sin(p) * stride * 0.72 + 0.1;
-      const targetShX = lerp(lerp(rSwing, -0.55, robot.yieldBlend), -1.35, robot.waveBlend);
-      const targetShZ = lerp(lerp(-0.16, -0.12, robot.yieldBlend), -0.55, robot.waveBlend);
-      const targetElX = lerp(lerp(1.05 - Math.max(0, -rSwing) * 0.32, 0.15, robot.yieldBlend), -0.1, robot.waveBlend);
-      const targetElY = lerp(0, waveOsc, robot.waveBlend);
+      let targetRShX = lerp(lerp(rSwing, -0.55, robot.yieldBlend), -1.35, robot.waveBlend);
+      let targetRShZ = lerp(lerp(-0.16, -0.12, robot.yieldBlend), -0.55, robot.waveBlend);
+      let targetRElX = lerp(lerp(1.05 - Math.max(0, -rSwing) * 0.32, 0.15, robot.yieldBlend), -0.1, robot.waveBlend);
+      let targetRElY = lerp(0, waveOsc, robot.waveBlend);
 
-      humanoid.rightArm.shoulder.rotation.x = damp(humanoid.rightArm.shoulder.rotation.x, targetShX, 9, dt);
-      humanoid.rightArm.shoulder.rotation.z = damp(humanoid.rightArm.shoulder.rotation.z, targetShZ, 9, dt);
-      humanoid.rightArm.elbow.rotation.x = damp(humanoid.rightArm.elbow.rotation.x, targetElX, 9, dt);
-      humanoid.rightArm.elbow.rotation.y = damp(humanoid.rightArm.elbow.rotation.y, targetElY, 9, dt);
+      if (isTwoHand) {
+        const reachShX = robot.reachLow ? -0.5 : -0.55;
+        const reachElX = robot.reachLow ? 0.65 : 0.38;
+        targetRShX = lerp(lerp(targetRShX, -0.3, robot.carryBlend), reachShX, robot.reachBlend);
+        targetRShZ = lerp(lerp(targetRShZ, 0.02, robot.carryBlend), 0.02, robot.reachBlend);
+        targetRElX = lerp(lerp(targetRElX, -0.08, robot.carryBlend), reachElX, robot.reachBlend);
+        targetRElY = lerp(lerp(targetRElY, 0.06, robot.carryBlend), 0.06, robot.reachBlend);
+      } else if (isOneHand || robot.handoverBlend > 0.001) {
+        const reachShX = robot.reachLow ? -0.52 : -0.58;
+        const reachElX = robot.reachLow ? 0.72 : 0.44;
+        const hoShX = robot.handoverSeated ? -0.58 : -0.78;
+        const hoElX = robot.handoverSeated ? 0.34 : 0.2;
+        targetRShX = lerp(lerp(lerp(targetRShX, -0.22, robot.carryBlend), reachShX, robot.reachBlend), hoShX, robot.handoverBlend);
+        targetRShZ = lerp(lerp(lerp(targetRShZ, -0.08, robot.carryBlend), -0.03, robot.reachBlend), 0.08, robot.handoverBlend);
+        targetRElX = lerp(lerp(lerp(targetRElX, 0.08, robot.carryBlend), reachElX, robot.reachBlend), hoElX, robot.handoverBlend);
+        targetRElY = lerp(lerp(lerp(targetRElY, 0.08, robot.carryBlend), 0.1, robot.reachBlend), 0.44, robot.handoverBlend);
+      }
 
-      humanoid.headPivot.rotation.y = robot.headYaw * 0.55;
+      humanoid.rightArm.shoulder.rotation.x = damp(humanoid.rightArm.shoulder.rotation.x, targetRShX, 10, dt);
+      humanoid.rightArm.shoulder.rotation.z = damp(humanoid.rightArm.shoulder.rotation.z, targetRShZ, 10, dt);
+      humanoid.rightArm.elbow.rotation.x = damp(humanoid.rightArm.elbow.rotation.x, targetRElX, 10, dt);
+      humanoid.rightArm.elbow.rotation.y = damp(humanoid.rightArm.elbow.rotation.y, targetRElY, 10, dt);
+
+      humanoid.headPivot.rotation.y = robot.headYaw * (1 - Math.max(robot.reachBlend, robot.handoverBlend) * 0.85) * 0.55;
       humanoid.headPivot.rotation.x = robot.headPitch;
       humanoid.headPivot.rotation.z = damp(humanoid.headPivot.rotation.z, robot.waveBlend * 0.08 * Math.sin(elapsed * 2.4), 6, dt);
     } else {
       humanoid.torso.rotation.y = damp(humanoid.torso.rotation.y, -Math.sin(p) * 0.07 * speedNorm, 10, dt);
 
       const lSwing = -Math.sin(p) * stride * 0.76;
-      humanoid.leftArm.shoulder.rotation.x = damp(humanoid.leftArm.shoulder.rotation.x, lSwing, 10, dt);
-      humanoid.leftArm.elbow.rotation.x = damp(humanoid.leftArm.elbow.rotation.x, -0.2 - Math.max(0, -lSwing) * 0.42, 10, dt);
+      const lCarryX = isTwoHand ? lerp(lerp(lSwing, -0.68, robot.carryBlend), -1.15, robot.reachBlend) : lSwing;
+      const lCarryEl = isTwoHand ? lerp(lerp(-0.2, -0.95, robot.carryBlend), -0.4, robot.reachBlend) : -0.2 - Math.max(0, -lSwing) * 0.42;
+      humanoid.leftArm.shoulder.rotation.x = damp(humanoid.leftArm.shoulder.rotation.x, lCarryX, 10, dt);
+      humanoid.leftArm.elbow.rotation.x = damp(humanoid.leftArm.elbow.rotation.x, lCarryEl, 10, dt);
 
       const rSwing = Math.sin(p) * stride * 0.76;
-      const targetShoulderX = lerp(lerp(rSwing, -0.76, robot.yieldBlend), -2.35, robot.waveBlend);
-      const targetShoulderZ = lerp(lerp(0, 0.14, robot.yieldBlend), 0.38 + waveOsc * 0.2, robot.waveBlend);
-      const targetElbowX = lerp(lerp(-0.2 - Math.max(0, -rSwing) * 0.42, -0.56, robot.yieldBlend), -0.32, robot.waveBlend);
-      const targetElbowZ = lerp(0, 0.22 + waveOsc, robot.waveBlend);
+      let targetShoulderX = lerp(lerp(rSwing, -0.76, robot.yieldBlend), -2.35, robot.waveBlend);
+      let targetShoulderZ = lerp(lerp(0, 0.14, robot.yieldBlend), 0.38 + waveOsc * 0.2, robot.waveBlend);
+      let targetElbowX = lerp(lerp(-0.2 - Math.max(0, -rSwing) * 0.42, -0.56, robot.yieldBlend), -0.32, robot.waveBlend);
+      let targetElbowZ = lerp(0, 0.22 + waveOsc, robot.waveBlend);
+      if (isTwoHand || isOneHand || robot.handoverBlend > 0.001) {
+        const hoShX = robot.handoverSeated ? -1.18 : -1.32;
+        targetShoulderX = lerp(lerp(lerp(targetShoulderX, -0.68, robot.carryBlend), -1.15, robot.reachBlend), hoShX, robot.handoverBlend);
+        targetShoulderZ = lerp(targetShoulderZ, 0.2, robot.handoverBlend);
+        targetElbowX = lerp(lerp(lerp(targetElbowX, -0.95, robot.carryBlend), -0.4, robot.reachBlend), -0.25, robot.handoverBlend);
+      }
 
       humanoid.rightArm.shoulder.rotation.x = damp(humanoid.rightArm.shoulder.rotation.x, targetShoulderX, 9, dt);
       humanoid.rightArm.shoulder.rotation.z = damp(humanoid.rightArm.shoulder.rotation.z, targetShoulderZ, 9, dt);
@@ -3272,12 +4134,15 @@ async function initIndoorHriDemo() {
 
     let stateHex = 0x2b7bb9;
     let eyeHex = 0x38bdf8;
-    if (robot.state === 'GREET') {
+    if (robot.state === 'GREET' || robot.state === 'HANDOVER') {
       stateHex = 0x10b981;
       eyeHex = 0x34d399;
     } else if (robot.state === 'YIELDING') {
       stateHex = 0xd97706;
       eyeHex = 0xfbbf24;
+    } else if (robot.state === 'MANIP' || robot.carryBlend > 0.2) {
+      stateHex = 0x3b82f6;
+      eyeHex = 0x60a5fa;
     }
     humanoid.socialRing.material.color.setHex(stateHex);
     if (humanoid.isG1) {
@@ -3287,6 +4152,79 @@ async function initIndoorHriDemo() {
       humanoid.eyeGlowMat.color.setHex(eyeHex);
       humanoid.eyeL.scale.set(1, 1 + robot.waveBlend * 0.42, 1);
       humanoid.eyeR.scale.set(1, 1 + robot.waveBlend * 0.42, 1);
+    }
+  }
+
+  const tmpLeftPalm = new THREE.Vector3();
+  const tmpRightPalm = new THREE.Vector3();
+  const tmpHumanHand = new THREE.Vector3();
+
+  function updateManipulatedItems(dt) {
+    if (humanoid.root.updateMatrixWorld) {
+      humanoid.root.updateMatrixWorld(true);
+    }
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.held && humanoid.rightPalmGrip) {
+        it.gripBlend = damp(it.gripBlend, 1.0, 14.0, dt);
+        let tx = it.x;
+        let ty = it.y;
+        let tz = it.z;
+        if (it.mode === 'two_hand' && humanoid.leftPalmGrip && humanoid.leftPalmGrip.getWorldPosition) {
+          humanoid.leftPalmGrip.getWorldPosition(tmpLeftPalm);
+          humanoid.rightPalmGrip.getWorldPosition(tmpRightPalm);
+          tx = 0.5 * (tmpLeftPalm.x + tmpRightPalm.x);
+          ty = 0.5 * (tmpLeftPalm.y + tmpRightPalm.y);
+          tz = 0.5 * (tmpLeftPalm.z + tmpRightPalm.z);
+        } else if (humanoid.rightPalmGrip.getWorldPosition) {
+          humanoid.rightPalmGrip.getWorldPosition(tmpRightPalm);
+          tx = tmpRightPalm.x;
+          ty = tmpRightPalm.y - 0.01;
+          tz = tmpRightPalm.z;
+        }
+        it.x = lerp(it.x, tx, it.gripBlend);
+        it.y = lerp(it.y, ty, it.gripBlend);
+        it.z = lerp(it.z, tz, it.gripBlend);
+        it.root.position.set(it.x, it.y, it.z);
+
+        const bodyYaw = robot.yaw + (humanoid.torso ? humanoid.torso.rotation.y : 0);
+        it.yaw = dampAngle(it.yaw, bodyYaw, 12.0, dt);
+        it.root.rotation.y = it.yaw;
+        // Box gently follows torso pitch while coffee mug stays strictly upright so it never spills!
+        it.root.rotation.x = it.mode === 'two_hand' && humanoid.torso ? humanoid.torso.rotation.x * 0.35 : 0;
+        it.root.rotation.z = 0;
+      } else if (it.ownerHumanId !== null) {
+        const owner = humans.find((h) => h.id === it.ownerHumanId);
+        if (owner && owner.mesh && owner.mesh.rightHandGrip) {
+          if (owner.mesh.root.updateMatrixWorld) {
+            owner.mesh.root.updateMatrixWorld(true);
+          }
+          it.gripBlend = damp(it.gripBlend, 1.0, 14.0, dt);
+          if (owner.mesh.rightHandGrip.getWorldPosition) {
+            owner.mesh.rightHandGrip.getWorldPosition(tmpHumanHand);
+            it.x = lerp(it.x, tmpHumanHand.x, it.gripBlend);
+            it.y = lerp(it.y, tmpHumanHand.y + 0.01, it.gripBlend);
+            it.z = lerp(it.z, tmpHumanHand.z, it.gripBlend);
+          }
+          it.root.position.set(it.x, it.y, it.z);
+          it.yaw = dampAngle(it.yaw, owner.yaw, 12.0, dt);
+          it.root.rotation.y = it.yaw;
+          it.root.rotation.x = 0;
+          it.root.rotation.z = 0;
+        }
+      } else {
+        it.gripBlend = 0;
+        const sp = it.spotId ? TABLE_SPOTS[it.spotId] : null;
+        if (sp) {
+          it.x = damp(it.x, sp.x, 12.0, dt);
+          it.y = damp(it.y, sp.surfaceY + it.halfH, 12.0, dt);
+          it.z = damp(it.z, sp.z, 12.0, dt);
+        }
+        it.root.position.set(it.x, it.y, it.z);
+        it.root.rotation.y = it.yaw;
+        it.root.rotation.x = damp(it.root.rotation.x, 0, 10.0, dt);
+        it.root.rotation.z = damp(it.root.rotation.z, 0, 10.0, dt);
+      }
     }
   }
 
@@ -3417,7 +4355,9 @@ async function initIndoorHriDemo() {
     io.observe(rootEl);
   }
 
-  setRobotGoal(0.95, 0.1, false);
+  // Start immediately with a live single-hand coffee mug pickup so mobile manipulation shines right away!
+  startManipulationTask('mug');
+  robot.autoSeqIdx = 1;
 
   if (fallbackEl) {
     fallbackEl.classList.add('is-hidden');
@@ -3446,7 +4386,23 @@ async function initIndoorHriDemo() {
       }
     }
 
-    if (pointer.hoveredHumanId !== null) {
+    if (pointer.hoveredItemId !== null) {
+      const hi = items.find((it) => it.id === pointer.hoveredItemId);
+      if (hi && !hi.held && hi.spotId) {
+        const sp = TABLE_SPOTS[hi.spotId];
+        itemHoverRing.position.set(sp.x, sp.surfaceY + 0.008, sp.z);
+        itemHoverRing.scale.setScalar(hi.id === 'box' ? 1.15 : 0.72);
+        itemHoverRing.visible = true;
+      } else if (hi && !hi.held && hi.ownerHumanId !== null) {
+        itemHoverRing.position.set(hi.x, hi.y - hi.halfH - 0.005, hi.z);
+        itemHoverRing.scale.setScalar(0.66);
+        itemHoverRing.visible = true;
+      } else {
+        itemHoverRing.visible = false;
+      }
+      hoverRing.visible = false;
+    } else if (pointer.hoveredHumanId !== null) {
+      itemHoverRing.visible = false;
       const hh = humans.find((h) => h.id === pointer.hoveredHumanId);
       if (hh) {
         hoverRing.position.set(hh.x, 0.018, hh.z);
@@ -3456,6 +4412,7 @@ async function initIndoorHriDemo() {
       }
     } else {
       hoverRing.visible = false;
+      itemHoverRing.visible = false;
     }
 
     updateCamera(dt, simElapsed);

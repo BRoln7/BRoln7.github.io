@@ -988,18 +988,6 @@ function buildHumanoid(THREE) {
   fovMesh.position.y = 0.014;
   root.add(fovMesh);
 
-  const scanRingMat = new THREE.MeshBasicMaterial({
-    color: 0x2b7bb9,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 48), scanRingMat);
-  scanRing.rotation.x = -Math.PI / 2;
-  scanRing.position.y = 0.015;
-  root.add(scanRing);
-
   return {
     isG1: false,
     root,
@@ -1016,9 +1004,7 @@ function buildHumanoid(THREE) {
     eyeGlowMat,
     chestGlowMat,
     socialRing,
-    fovMesh,
-    scanRing,
-    scanRingMat
+    fovMesh
   };
 }
 
@@ -1191,18 +1177,6 @@ async function loadUnitreeG1(THREE, url) {
   fovMesh.position.y = 0.014;
   root.add(fovMesh);
 
-  const scanRingMat = new THREE.MeshBasicMaterial({
-    color: 0x2b7bb9,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const scanRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 48), scanRingMat);
-  scanRing.rotation.x = -Math.PI / 2;
-  scanRing.position.y = 0.015;
-  root.add(scanRing);
-
   return {
     isG1: true,
     root,
@@ -1229,9 +1203,7 @@ async function loadUnitreeG1(THREE, url) {
     },
     faceGlowMat,
     socialRing,
-    fovMesh,
-    scanRing,
-    scanRingMat
+    fovMesh
   };
 }
 
@@ -3296,8 +3268,6 @@ async function initIndoorHriDemo() {
     robot.scanRadius = (robot.scanRadius + dt * 2.0) % 5.4;
     cloudUniforms.uRobot.value.set(robot.x, 0, robot.z);
     cloudUniforms.uScan.value = robot.scanRadius;
-    humanoid.scanRing.scale.setScalar(Math.max(0.32, robot.scanRadius));
-    humanoid.scanRingMat.opacity = Math.max(0, (1 - robot.scanRadius / 5.4) * 0.22);
     humanoid.fovMesh.rotation.y = robot.headYaw * 0.65;
 
     let stateHex = 0x2b7bb9;
